@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Local {
+  id    Int    @id @default(autoincrement())
+  nome  String @unique
+  lotes Lote[]
+}
+
+model Produto {
+  id            Int    @id @default(autoincrement())
+  nome          String
+  codigo        String @unique
+  categoria     String
+  estoqueMinimo Int    @default(10)
+  lotes         Lote[]
+}
+
+model Lote {
+  id             Int            @id @default(autoincrement())
+  codigo         String
+  dataVencimento DateTime
+  quantidade     Int            @default(0)
+  produtoId      Int
+  localId        Int
+  produto        Produto        @relation(fields: [produtoId], references: [id])
+  local          Local          @relation(fields: [localId], references: [id])
+  movimentacoes  Movimentacao[]
+}
+
+model Movimentacao {
+  id         Int      @id @default(autoincrement())
+  tipo       String
+  quantidade Int
+  data       DateTime @default(now())
+  observacao String?
+  loteId     Int
+  lote       Lote     @relation(fields: [loteId], references: [id])
+}
