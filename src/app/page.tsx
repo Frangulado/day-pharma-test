@@ -385,7 +385,7 @@ export default function Home() {
                   required
                   className="w-full p-3 border rounded-lg text-gray-900"
                   value={movimentacao.quantidade}
-                  onChange={(e) => setMovimentacao({...movimentacao, quantidade: e.target.value})}
+                  onChange={(e) => setMovimentacao({...movimentacao, quantidade: Number(e.target.value)})}
                 />
               </div>
               

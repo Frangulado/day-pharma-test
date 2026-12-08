@@ -4,50 +4,36 @@ import path from 'path';
 
 const prisma = new PrismaClient();
 
-async function main() {
-  // Caminho para os arquivos JSON
-  const dadosPath = path.join(__dirname, '..', '..', 'dados');
-  
-  // Ler os arquivos JSON
-  const produtos = JSON.parse(fs.readFileSync(path.join(dadosPath, 'produtos.json'), 'utf-8'));
-  const lotes = JSON.parse(fs.readFileSync(path.join(dadosPath, 'lotes.json'), 'utf-8'));
-  const movimentacoes = JSON.parse(fs.readFileSync(path.join(dadosPath, 'movimentacoes.json'), 'utf-8'));
+type ProdutoJson = { id: number; codigo: string; nome: string; categoria: string; estoqueMinimo: number };
+type LoteJson = { id: number; produtoId: number; lote: string; validade: string; local: string; quantidade: number };
+type MovJson = { id: number; loteId: number; tipo: string; quantidade: number; data: string; observacao: string };
 
-  // Criar locais únicos
-  const locaisNomes = Array.from(new Set(lotes.map(l => l.local)));
-  const locaisMap: { [key: string]: any } = {};
-  
+async function main() {
+  const dadosPath = path.join(__dirname, '..', '..', 'dados');
+
+  const produtos = JSON.parse(fs.readFileSync(path.join(dadosPath, 'produtos.json'), 'utf-8')) as ProdutoJson[];
+  const lotes = JSON.parse(fs.readFileSync(path.join(dadosPath, 'lotes.json'), 'utf-8')) as LoteJson[];
+  const movimentacoes = JSON.parse(fs.readFileSync(path.join(dadosPath, 'movimentacoes.json'), 'utf-8')) as MovJson[];
+
+  const locaisNomes = Array.from(new Set(lotes.map((l: LoteJson) => l.local)));
+  const locaisMap: Record<string, { id: number }> = {};
+
   for (const nome of locaisNomes) {
-    const local = await prisma.local.upsert({
-      where: { nome },
-      update: {},
-      create: { nome },
-    });
+    const local = await prisma.local.upsert({ where: { nome }, update: {}, create: { nome } });
     locaisMap[nome] = local;
   }
 
-  // Criar produtos
-  const produtosMap: { [key: number]: any } = {};
+  const produtosMap: Record<number, { id: number }> = {};
   for (const prod of produtos) {
     const produto = await prisma.produto.upsert({
       where: { codigo: prod.codigo },
-      update: {
-        nome: prod.nome,
-        categoria: prod.categoria,
-        estoqueMinimo: prod.estoqueMinimo,
-      },
-      create: {
-        nome: prod.nome,
-        codigo: prod.codigo,
-        categoria: prod.categoria,
-        estoqueMinimo: prod.estoqueMinimo,
-      },
+      update: { nome: prod.nome, categoria: prod.categoria, estoqueMinimo: prod.estoqueMinimo },
+      create: { nome: prod.nome, codigo: prod.codigo, categoria: prod.categoria, estoqueMinimo: prod.estoqueMinimo },
     });
     produtosMap[prod.id] = produto;
   }
 
-  // Criar lotes
-  const lotesMap: { [key: number]: any } = {};
+  const lotesMap: Record<number, { id: number }> = {};
   for (const lote of lotes) {
     const novoLote = await prisma.lote.create({
       data: {
@@ -61,7 +47,6 @@ async function main() {
     lotesMap[lote.id] = novoLote;
   }
 
-  // Criar movimentações
   for (const mov of movimentacoes) {
     await prisma.movimentacao.create({
       data: {
@@ -77,4 +62,4 @@ async function main() {
   console.log('✅ Dados importados com sucesso dos arquivos JSON!');
 }
 
-main()
+main().catch((e) => { console.error(e); process.exit(1); }).finally(async () => { await prisma.$disconnect(); });
